@@ -1,0 +1,6 @@
+id,code,name,fee,quota,department
+1,DV-001,Khám Nội Tổng Quát,250000,30,Nội khoa
+2,DV-002,Siêu Âm Ổ Bụng,350000,20,Chẩn đoán hình ảnh
+3,DV-003,Xét Nghiệm Máu Tổng Quát,400000,25,Xét nghiệm
+4,DV-004,Khám Răng Hàm Mặt,300000,15,Răng Hàm Mặt
+5,DV-005,Nội Soi Dạ Dày,1200000,0,Tiêu hóa
