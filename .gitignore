@@ -10,7 +10,8 @@ test-output/
 .DS_Store
 
 # Test artifacts
-screenshots/
+screenshots/*
+!screenshots/.gitkeep
 reports/
 
 # Internal

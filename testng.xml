@@ -3,12 +3,12 @@
 <suite name="ClinicScheduleMiniSuite" verbose="1">
     <test name="ServletTests">
         <!--
-            Nếu muốn lọc group trực tiếp trong XML, bỏ comment khối <groups> bên dưới:
-            <groups>
-                <run>
-                    <include name="smoke"/>
-                </run>
-            </groups>
+            Chạy toàn bộ test Servlet (smoke + regression):
+                mvn test -Ptestng
+            Chạy riêng nhóm smoke bằng file suite smoke:
+                mvn test -Ptestng "-Dsurefire.suiteXmlFiles=testng-smoke.xml"
+            hoặc lọc group trực tiếp qua Maven:
+                mvn test -Ptestng -Dgroups=smoke
         -->
         <packages>
             <package name="com.demo.testng"/>

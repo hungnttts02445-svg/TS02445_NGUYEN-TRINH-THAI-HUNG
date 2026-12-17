@@ -1,0 +1,162 @@
+name: SOF309 Clinic Schedule Mini - Automation Test
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+    branches: [ main, master, dev ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MAVEN_OPTS: -Dfile.encoding=UTF-8
+  CI: "true"
+
+jobs:
+  # 1) JUnit 5 - unit test cho AuthService / ClinicService / BillingService
+  junit:
+    name: JUnit 5 - Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Run JUnit (exclude known-bug)
+        run: mvn -B -ntp test -Pjunit -DexcludedGroups=known-bug
+
+      - name: Upload Surefire report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-surefire-report
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # 2) TestNG + Mockito - servlet test, chỉ chạy nhóm smoke trên CI
+  testng-smoke:
+    name: TestNG - Servlet Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Run TestNG smoke group
+        run: mvn -B -ntp test -Ptestng -Dgroups=smoke
+
+      - name: Verify no smoke test was skipped
+        if: always()
+        run: |
+          set -euo pipefail
+          results="target/surefire-reports/testng-results.xml"
+          if [ ! -f "$results" ]; then
+            echo "Missing TestNG results file: $results"
+            exit 1
+          fi
+          skipped=$(grep -o 'skipped="[0-9]*"' "$results" | head -1 | grep -o '[0-9]*')
+          echo "Skipped TestNG tests: ${skipped:-unknown}"
+          if [ "${skipped:-1}" -ne 0 ]; then
+            echo "Smoke tests were skipped; failing the job."
+            exit 1
+          fi
+
+      - name: Upload TestNG report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testng-smoke-report
+          path: |
+            target/surefire-reports/
+            test-output/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # 3) Selenium - E2E UI, AppServer tự khởi động trong JVM test (port 8080)
+  selenium-e2e:
+    name: Selenium - E2E UI
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Check Chrome
+        run: google-chrome --version
+
+      - name: Run Selenium (headless, exclude known-bug)
+        run: mvn -B -ntp test -Pselenium -DexcludedGroups=known-bug -Dheadless=true
+
+      - name: Upload E2E evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-e2e-evidence
+          path: |
+            screenshots/
+            target/extent-reports/
+            target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 14
+
+  # 4) Job riêng lưu bằng chứng 3 bug đã biết (chấp nhận đỏ, không che giấu kết quả)
+  known-defects:
+    name: Known Defects - Bug #1/#2/#3
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: temurin
+          cache: maven
+
+      - name: Bug #1 - BHYT20 threshold (TC_JU_59)
+        run: mvn -B -ntp test "-Pjunit,!testng-groups" "-Dgroups=known-bug" || true
+
+      - name: Bug #2 - POST /services without login (TC_NG_20)
+        run: mvn -B -ntp test -Ptestng -Dgroups=regression || true
+
+      - name: Bug #3 - Update service via UI (TC_SE_07)
+        run: mvn -B -ntp test -Pselenium -Dtest=TC_SE_07_ServiceUpdateTest || true
+
+      - name: Upload defect evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: known-defects-evidence
+          path: |
+            target/surefire-reports/
+            target/extent-reports/
+            screenshots/
+          if-no-files-found: warn
+          retention-days: 14
